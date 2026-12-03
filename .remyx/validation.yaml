@@ -1,0 +1,105 @@
+question:
+  kind: capability
+  ask: "Does submit/gcs-export-parity's diff (942344be..012f1885) apply cleanly to upstream bentoml/BentoML@main and pass tests/unit/_internal/test_exportable.py there with 0 failures/errors?"
+benchmarks:
+  - name: gcs-export-parity-upstream-main
+    suite:
+      notebook:
+        path: "eval/eval_exportable_upstream_main.ipynb"
+        packages: [pytest, pytest-asyncio, fsspec, gcsfs]
+    scorer: tests_passed_upstream_main
+    metrics:
+      - name: tests_passed_upstream_main
+        direction: max
+        threshold: 1
+        role: target
+        bar: goal
+        reads_as: "Fraction of collected items in test_exportable.py that passed on patched upstream main (skips excluded)"
+      - name: tests_failed
+        direction: min
+        threshold: 0
+        role: guardrail
+        bar: goal
+        reads_as: "Count of failed test items on patched upstream main"
+      - name: tests_errored
+        direction: min
+        threshold: 0
+        role: guardrail
+        bar: goal
+        reads_as: "Count of errored test items on patched upstream main"
+      - name: patch_applies_clean
+        direction: max
+        threshold: 1
+        role: guardrail
+        bar: goal
+        reads_as: "1 iff git apply of the branch diff onto upstream main had zero rejects"
+      - name: conflicted_files_count
+        direction: min
+        threshold: 0
+        role: guardrail
+        bar: goal
+        reads_as: "Number of files with rejects from plain git apply; 0 when the patch is clean, >0 mirrors patch_applies_clean=0"
+      - name: tests_skipped
+        direction: min
+        threshold: 0
+        role: diagnostic
+        bar: informational
+        reads_as: "Count of skipped items; skips are excluded from the pass fraction (gcsfs is installed so no import-skip is expected; informational only)"
+      - name: fsspec_resolved
+        direction: max
+        threshold: 1
+        role: diagnostic
+        bar: informational
+        reads_as: "1 iff fsspec imports and reports a dotted version on the patched upstream tree; the raw version string is recorded in `diagnostic`"
+      - name: upstream_main_sha_recorded
+        direction: max
+        threshold: 1
+        role: diagnostic
+        bar: informational
+        reads_as: "1 iff the upstream main checkout resolved a full 40-hex HEAD SHA; the SHA itself is recorded in `diagnostic`"
+    policy:
+      guardrail_veto: true
+    baseline: none
+    compute:
+      tier: cpu
+      timeout_s: 1800
+    loop:
+      max_iterations: 8
+      fix_code: true
+    report:
+      headline: "Diff applies to upstream main and test_exportable.py passes outright — the red fork-base board is not attributable to this delta"
+      findings:
+        - "{patch_applies_clean} — the 6-file diff applied with {conflicted_files_count} rejected files on upstream main (sha in diagnostic)"
+        - "{tests_passed_upstream_main:%} of collected items passed, with {tests_failed} failed and {tests_errored} errored"
+        - "fsspec_resolved={fsspec_resolved} on upstream main (version string in diagnostic); the gs/gcs registration assertions ran against it"
+      establishes:
+        - "On upstream main, this diff lands cleanly ({patch_applies_clean}) and the exportable test file passes outright ({tests_passed_upstream_main})"
+        - "The gs/gcs routing keys sit in fsspec's known_implementations beside s3 with class gcsfs.GCSFileSystem, per the passing parametrized registration items"
+      does_not_establish:
+        - "Nothing about the deleted ci-base fork's other commits — they are excluded from the diff by construction"
+        - "The full unit/e2e matrix or pre-commit that the PR template demands — only one unit file was run"
+        - "That gcsfs imports or performs real GCS I/O — the added tests deliberately stub fsspec.url_to_fs before any remote call"
+      not_measured:
+        - "Actual export/import round-trips against a live GCS bucket"
+        - "The repo-wide CI board the PR template asks contributors to show"
+      caveat: "Clean apply does not imply passing; the tests hunk anchors at fork-base line 388 and its tail is truncated, so errors from base-only helpers would surface in tests_errored rather than patch rejects."
+      next: "Run the full unit suite on the patched upstream tree to confirm no other test file regressed from the docstring/pyproject edits."
+    held_constant:
+      - "Single arm: upstream main + ONLY git diff 942344be..012f1885, no 3-way merge"
+      - "linux/amd64 python:3.10-slim per the maintainers' .devcontainer base image"
+      - "gcsfs deliberately NOT in the install extras; the added tests stub fsspec.url_to_fs so 0 remote calls occur"
+    avoid:
+      - "No benchmark apparatus invented beyond the user's protocol: clone, apply, install, pytest one file"
+      - "No attribution number for the stale fork base — upstream main + delta is a different tree, so the comparison stays qualitative"
+      - "No 3-way git apply — plain git apply so conflicts surface as rejects feeding patch_applies_clean/conflicted_files_count"
+    provenance:
+      tests_passed_upstream_main: "user_guidance"
+      tests_failed: "user_guidance"
+      tests_errored: "user_guidance"
+      patch_applies_clean: "user_guidance"
+      upstream_main_sha_recorded: "user_guidance (SHA recording); numeric flag form to satisfy the threshold contract"
+      fsspec_resolved: "inferred: mismatch note 3, version drift can fail the registration item outside the branch"
+      conflicted_files_count: "user_guidance (conflicted files), as a numeric count to satisfy the threshold contract"
+      tests_skipped: "user_guidance"
+      held_constant: "user_guidance"
+      suite: "synthesized"

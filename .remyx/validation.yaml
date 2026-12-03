@@ -98,7 +98,7 @@ benchmarks:
       tests_errored: "user_guidance"
       patch_applies_clean: "user_guidance"
       upstream_main_sha_recorded: "user_guidance (SHA recording); numeric flag form to satisfy the threshold contract"
-      fsspec_resolved: "inferred: mismatch note 3, version drift can fail the registration item outside the branch"
+      fsspec_resolved: "inferred: mismatch note 3, version drift can fail the registration item outside the branch; probe cwd=main_dir per user_guidance"
       conflicted_files_count: "user_guidance (conflicted files), as a numeric count to satisfy the threshold contract"
       tests_skipped: "user_guidance"
       held_constant: "user_guidance"
